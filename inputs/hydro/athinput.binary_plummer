@@ -1,0 +1,138 @@
+<comment>
+problem   = Binary of two Plummer spheres -- smooth-source Poisson test with SMR
+reference = src/pgen/binary_plummer.cpp
+configure = --prob=binary_plummer --coord=cartesian --eos=adiabatic --flux=hllc --grav=mg -mpi --cxx=clang++-apple
+
+  Smooth counterpart of athinput.binary_gravity.  There the spheres are uniform, so the
+  density is discontinuous at the surface and the peak error converges at only ~1.2 order.
+  A Plummer profile is C^infinity and still has an exact solution, so 2nd order should be
+  recovered provided the core radius a is resolved by >~ 8 cells.
+
+  Sizing, with 5 static refinement levels:
+      root  dx = 1/64  /  1      = 1.5625e-2
+      finest dx = 1/64 / 32      = 4.8828e-4
+      a = 3.90625e-3             -> a / dx_finest = 8.0
+      a / (box half-width)       = 1/128  -> mass outside the box ~ (3/2)(a/R)^2 = 9.2e-5
+  "Sampled mass / exact" in the output shows how much mass the grid actually holds; that
+  deficit is what sets the resolution-independent floor of the multipole BC.
+
+  Convergence scan (a fixed, so a/dx_finest = 4, 8, 16):
+      for N in 32 64 128; do
+        mpirun -np 4 --bind-to none athena -i athinput.binary_plummer \
+          mesh/nx1=$N mesh/nx2=$N mesh/nx3=$N output1/dt=-1
+      done
+
+<job>
+problem_id = BinPlummer
+
+<output1>
+file_type  = vtk
+variable   = cons       # IM1 = rel phi error, IM2 = repeatability, IM3 = rel accel error,
+dt         = 0.01       # IEN = exact potential (all filled in UserWorkAfterLoop)
+
+<time>
+cfl_number = 0.3
+nlim       = 0          # REQUIRED -- puts the pgen into test mode
+tlim       = 1.0
+integrator  = vl2
+xorder      = 2
+ncycle_out  = 1
+
+<mesh>
+# Fluid BCs must not be periodic while the <gravity> BCs are multipole:
+# MultigridDriver::CheckBoundaryFunctions aborts on a per-face mismatch.
+nx1        = 64
+x1min      = -0.5
+x1max      = 0.5
+ix1_bc     = outflow
+ox1_bc     = outflow
+
+nx2        = 64
+x2min      = -0.5
+x2max      = 0.5
+ix2_bc     = outflow
+ox2_bc     = outflow
+
+nx3        = 64
+x3min      = -0.5
+x3max      = 0.5
+ix3_bc     = outflow
+ox3_bc     = outflow
+
+refinement = static
+
+<meshblock>
+nx1        = 16
+nx2        = 16
+nx3        = 16
+
+<refinement1>
+x1min = -0.25
+x1max =  0.25
+x2min = -0.25
+x2max =  0.25
+x3min = -0.25
+x3max =  0.25
+level = 1
+
+<refinement2>
+x1min = -0.125
+x1max =  0.125
+x2min = -0.125
+x2max =  0.125
+x3min = -0.125
+x3max =  0.125
+level = 2
+
+<refinement3>
+x1min = -0.0625
+x1max =  0.0625
+x2min = -0.0625
+x2max =  0.0625
+x3min = -0.0625
+x3max =  0.0625
+level = 3
+
+<refinement4>
+x1min = -0.03125
+x1max =  0.03125
+x2min = -0.03125
+x2max =  0.03125
+x3min = -0.03125
+x3max =  0.03125
+level = 4
+
+<refinement5>
+x1min = -0.015625
+x1max =  0.015625
+x2min = -0.015625
+x2max =  0.015625
+x3min = -0.015625
+x3max =  0.015625
+level = 5
+
+<hydro>
+gamma           = 1.666666666667
+iso_sound_speed = 0.4082482905
+dfloor          = 1e-300
+
+<gravity>
+mgmode          = FMG
+threshold       = 0.0
+output_defect   = true
+ix1_bc          = multipole
+ox1_bc          = multipole
+ix2_bc          = multipole
+ox2_bc          = multipole
+ix3_bc          = multipole
+ox3_bc          = multipole
+mporder         = 4
+
+<problem>
+four_pi_G  = 12.566370614359172   # -> G = 1
+a_plummer  = 3.90625e-3           # = (box half-width)/128 = 8 finest cells
+m1         = 2.0
+m2         = 1.0
+xc1        =  5.859375e-3         #  6/1024, as in binary_gravity
+xc2        = -1.171875e-2         # -12/1024
+ncycle     = 1

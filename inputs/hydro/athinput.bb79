@@ -1,0 +1,109 @@
+<comment>
+problem   = Boss & Bodenheimer (1979) rotating collapse / fragmentation test
+reference = Burkert & Bodenheimer (1993); Truelove et al. (1998)
+configure = --prob=boss_bodenheimer --grav=mg --eos=adiabatic --flux=hllc -mpi
+
+  alpha = 0.26, beta = 0.16 give, in code units (4 pi G = 1, c_s = 1, rho = 1):
+      cloud radius R = sqrt(7.5/alpha) = 5.371       Omega = sqrt(beta) = 0.4
+      Omega * t_ff   = 0.770                         t_ff  = pi sqrt(3/8) = 1.9237
+
+  and in physical units for M = 1 Msun, T = 10 K -- the canonical BB79 cloud:
+      rho_0 = 3.78e-18 g/cm^3      (BB79: 3.82e-18)
+      R     = 5.01e16 cm = 3346 au (BB79: 5.0e16)
+      Omega = 7.12e-13 s^-1        (BB79: 7.2e-13)
+      t_ff  = 34,230 yr
+
+  Sizing:
+      box half width 7.0 code = 4362 au   (1.30 x the cloud radius)
+      root dx  = 14/128       = 0.109375  = 68.1 au
+      level 6  = 0.109375/64  = 1.709e-3  = 1.06 au   (effective 8192^3)
+
+  Validity window with njeans = 16 and the level cap at 6:
+      level 6 fully engaged at rho =  52,800 (code) = 2.0e-13 g/cm^3
+      Truelove floor lambda_J/dx=4 at rho = 845,000  = 3.2e-12 g/cm^3  <- STOP
+
+<job>
+problem_id = BB79
+
+<output1>
+file_type  = hst
+dt         = 0.02
+
+<output2>
+file_type  = vtk           # equatorial slice: the plane the bar fragments in
+variable   = prim
+x3_slice   = 0.0
+dcycle     = 100           # NOT dt: physical time freezes in runaway collapse
+ghost_zones = false
+
+<output3>
+file_type  = vtk           # sparse full 3D dumps
+variable   = prim
+dcycle     = 2000
+ghost_zones = false
+
+<output4>
+file_type  = rst
+dcycle     = 200           # restart dumps; ~1 GB each, pruned by the runner
+
+<time>
+cfl_number = 0.3
+nlim       = -1
+tlim       = 3.60          # cap; the half-orbit target is monitored and the run stopped there
+integrator = vl2
+xorder     = 2
+ncycle_out = 50
+
+<mesh>
+nx1        = 128
+x1min      = -7.0
+x1max      =  7.0
+ix1_bc     = outflow       # NOT periodic: MG forbids mixing periodic with multipole
+ox1_bc     = outflow
+
+nx2        = 128
+x2min      = -7.0
+x2max      =  7.0
+ix2_bc     = outflow
+ox2_bc     = outflow
+
+nx3        = 128
+x3min      = -7.0
+x3max      =  7.0
+ix3_bc     = outflow
+ox3_bc     = outflow
+
+refinement     = adaptive
+derefine_count = 10
+numlevel       = 7         # root + 6 refinement levels
+
+<meshblock>
+nx1         = 32           # NOT 16: block count drives MG+MPI memory
+nx2         = 32
+nx3         = 32
+
+<hydro>
+gamma           = 1.6666666666666667
+iso_sound_speed = 1.0
+
+<gravity>
+mgmode          = FMG
+niteration      = 10
+output_defect   = true
+ix1_bc          = multipole
+ox1_bc          = multipole
+ix2_bc          = multipole
+ox2_bc          = multipole
+ix3_bc          = multipole
+ox3_bc          = multipole
+mporder         = 4
+
+<problem>
+mass            = 1.0      # Msun
+temperature     = 10.0     # K
+alpha           = 0.26     # E_thermal / |E_grav|
+beta            = 0.16     # E_rot     / |E_grav|
+amp             = 0.1      # 10% m=2, constant amplitude
+damb            = 0.01     # ambient / cloud density
+rhocrit         = 1.0e-13  # opacity limit: stiffens the fragments so the orbit can be followed
+njeans          = 16       # cells per Jeans length for AMR
